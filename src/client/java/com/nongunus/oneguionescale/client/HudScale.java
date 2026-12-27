@@ -108,7 +108,7 @@ public enum HudScale {
 		int maximum = selectionMaximum(value, windowMaximum);
 		var scales = new OptionInstance.ClampingLazyMaxIntRange(UNCHANGED, () -> maximum, MAX_SCALE);
 		return new OptionInstance<>(
-				captionKey,
+				this == TITLE ? captionKey + ".vanilla" : captionKey,
 				OptionInstance.cachedConstantTooltip(getTooltip()),
 				(caption, scale) -> formatValue(scale),
 				scales,
