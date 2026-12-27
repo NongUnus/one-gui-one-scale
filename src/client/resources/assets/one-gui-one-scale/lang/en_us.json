@@ -13,5 +13,7 @@
 	"options.one-gui-one-scale.soundSubtitlesScale": "Sound Subtitles GUI Scale",
 	"options.one-gui-one-scale.soundSubtitlesScale.tooltip": "Sets the GUI scale for closed captions in the bottom-right corner. Unchanged uses the global GUI scale. Auto uses half the maximum scale, with a minimum of 1.",
 	"options.one-gui-one-scale.statusEffectScale": "Status Effect Icons GUI Scale",
-	"options.one-gui-one-scale.statusEffectScale.tooltip": "Sets the GUI scale for status effect icons in the top-right corner. Unchanged uses the global GUI scale. Auto uses half the maximum scale, with a minimum of 1."
+	"options.one-gui-one-scale.statusEffectScale.tooltip": "Sets the GUI scale for status effect icons in the top-right corner. Unchanged uses the global GUI scale. Auto uses half the maximum scale, with a minimum of 1.",
+	"options.one-gui-one-scale.toastScale": "Toast Notifications GUI Scale",
+	"options.one-gui-one-scale.toastScale.tooltip": "Sets the GUI scale for toast notifications, including advancements, recipes, tutorials, and system messages. Unchanged uses the global GUI scale. Auto uses half the maximum scale, with a minimum of 1."
 }

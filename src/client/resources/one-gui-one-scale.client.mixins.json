@@ -6,6 +6,8 @@
 		"BossHealthOverlayMixin",
 		"HudMixin",
 		"SubtitleOverlayMixin",
+		"ToastInstanceMixin",
+		"ToastManagerMixin",
 		"VideoSettingsScreenMixin"
 	],
 	"injectors": {

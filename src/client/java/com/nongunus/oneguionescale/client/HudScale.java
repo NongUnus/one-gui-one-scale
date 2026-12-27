@@ -18,7 +18,8 @@ public enum HudScale {
 	ACTION_BAR("actionBarScale"),
 	TITLE("titleScale"),
 	SOUND_SUBTITLES("soundSubtitlesScale"),
-	STATUS_EFFECT("statusEffectScale");
+	STATUS_EFFECT("statusEffectScale"),
+	TOAST("toastScale");
 
 	static final int UNCHANGED = Options.DEBUG_GUI_SCALE_UNCHANGED;
 	private static final int AUTO = Options.AUTO_GUI_SCALE;
@@ -67,6 +68,10 @@ public enum HudScale {
 		return value;
 	}
 
+	public boolean isUnchanged() {
+		return value == UNCHANGED;
+	}
+
 	void setValue(int value) {
 		this.value = value;
 	}
@@ -105,7 +110,7 @@ public enum HudScale {
 
 	public int getScale(Minecraft minecraft) {
 		Window window = minecraft.getWindow();
-		if (value == UNCHANGED) {
+		if (isUnchanged()) {
 			return window.getGuiScale();
 		}
 
