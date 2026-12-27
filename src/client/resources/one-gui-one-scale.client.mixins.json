@@ -5,6 +5,7 @@
 	"client": [
 		"BossHealthOverlayMixin",
 		"HudMixin",
+		"PlayerTabOverlayMixin",
 		"SubtitleOverlayMixin",
 		"ToastInstanceMixin",
 		"ToastManagerMixin",

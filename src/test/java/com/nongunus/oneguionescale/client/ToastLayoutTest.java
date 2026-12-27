@@ -96,6 +96,21 @@ class ToastLayoutTest {
 		assertEquals(0.5F, ToastLayout.fit(music.width(), music.height(), 320, 240, 0.5F));
 	}
 
+	@Test
+	void nonPositiveDimensionsAlwaysYieldFinitePositiveRatio() {
+		float[] ratios = {
+				ToastLayout.fit(0, 0, 0, 0, 2.0F),
+				ToastLayout.fit(0, 32, 320, 240, 2.0F),
+				ToastLayout.fit(160, 0, 320, 240, 2.0F),
+				ToastLayout.fit(160, 32, 0, 0, 2.0F),
+				ToastLayout.fit(160, 32, 320, 240, Float.NaN),
+				ToastLayout.fit(160, 32, 320, 240, 0.0F)
+		};
+		for (float ratio : ratios) {
+			assertTrue(Float.isFinite(ratio) && ratio > 0.0F, "Expected finite positive ratio, got " + ratio);
+		}
+	}
+
 	private static final class Entry implements ToastLayout, Toast {
 		private final int width;
 		private final int height;

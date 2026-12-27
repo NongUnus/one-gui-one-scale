@@ -35,8 +35,7 @@ public interface ToastLayout {
 	}
 
 	static float fit(int toastWidth, int bottom, int width, int height, float ratio) {
-		float widthLimit = (float) width / toastWidth;
-		float heightLimit = (float) height / bottom;
-		return Math.min(ratio, Math.min(widthLimit, heightLimit));
+		float fitted = HudLayout.fitExtent(toastWidth, width, ratio);
+		return HudLayout.fitExtent(bottom, height, fitted);
 	}
 }

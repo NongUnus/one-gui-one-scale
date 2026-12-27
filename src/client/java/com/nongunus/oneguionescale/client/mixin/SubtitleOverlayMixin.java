@@ -2,24 +2,63 @@ package com.nongunus.oneguionescale.client.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.nongunus.oneguionescale.client.HudLayout;
 import com.nongunus.oneguionescale.client.HudScale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.SubtitleOverlay;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.List;
 
 @Mixin(SubtitleOverlay.class)
 public abstract class SubtitleOverlayMixin {
+	@Shadow @Final private Minecraft minecraft;
+	@Shadow @Final private List<?> audibleSubtitles;
+	@Unique private boolean ogos$pushed;
+
 	@WrapMethod(method = "extractRenderState")
-	private void scaleSoundSubtitles(GuiGraphicsExtractor graphics, Operation<Void> original) {
-		float ratio = HudScale.SOUND_SUBTITLES.getRatio(Minecraft.getInstance());
-		if (ratio == 1.0F) {
+	private void restoreSubtitleTransform(GuiGraphicsExtractor graphics, Operation<Void> original) {
+		if (HudScale.SOUND_SUBTITLES.isUnchanged()) {
 			original.call(graphics);
 			return;
 		}
 
-		// The first row's backdrop ends 1 unit from the right and 30 units above the bottom.
-		HudScale.renderAround(graphics, ratio, graphics.guiWidth() - 1, graphics.guiHeight() - 30,
-				() -> original.call(graphics));
+		boolean previouslyPushed = ogos$pushed;
+		ogos$pushed = false;
+		try {
+			original.call(graphics);
+		} finally {
+			if (ogos$pushed) {
+				graphics.pose().popMatrix();
+			}
+			ogos$pushed = previouslyPushed;
+		}
+	}
+
+	@Inject(
+			method = "extractRenderState",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;nextStratum()V")
+	)
+	private void scaleSoundSubtitles(GuiGraphicsExtractor graphics, CallbackInfo ci, @Local int width) {
+		if (HudScale.SOUND_SUBTITLES.isUnchanged()) {
+			return;
+		}
+
+		// Listener updates and empty checks have already run; anchor at row 0's bottom-right edge.
+		float ratio = HudLayout.fitSubtitles(width, audibleSubtitles.size(),
+				graphics.guiWidth(), graphics.guiHeight(), HudScale.SOUND_SUBTITLES.getRatio(minecraft));
+		if (ratio != 1.0F) {
+			graphics.pose().pushMatrix();
+			graphics.pose().scaleAround(ratio, graphics.guiWidth() - 1, graphics.guiHeight() - 30);
+			ogos$pushed = true;
+		}
 	}
 }
