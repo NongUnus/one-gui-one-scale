@@ -5,40 +5,77 @@ import com.nongunus.oneguionescale.OneGUIOneScale;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 
 public class OneGUIOneScaleClient implements ClientModInitializer {
 	private static final int UNCHANGED = -1;
 	private static final int AUTO = 0;
+	private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir()
+			.resolve(OneGUIOneScale.MOD_ID + ".properties");
+	private static final Properties CONFIG = new Properties();
 	private static int playerListScale = UNCHANGED;
 
 	@Override
 	public void onInitializeClient() {
-		Path config = FabricLoader.getInstance().getConfigDir().resolve(OneGUIOneScale.MOD_ID + ".properties");
-		try {
-			if (Files.notExists(config)) {
-				Files.createDirectories(config.getParent());
-				Files.writeString(config, """
-						# Player List (Tab) GUI scale. Restart Minecraft after editing.
-						# Unchanged uses the global GUI scale. Auto uses the debug overlay's automatic scale.
-						# A positive integer selects a fixed scale within Minecraft's window limits.
-						playerListScale=Unchanged
-						""", StandardOpenOption.CREATE_NEW);
-				return;
-			}
+		if (Files.notExists(CONFIG_PATH)) {
+			savePlayerListScale(UNCHANGED);
+			return;
+		}
 
-			Properties properties = new Properties();
-			try (var reader = Files.newBufferedReader(config)) {
-				properties.load(reader);
-			}
-			playerListScale = parseScale(properties.getProperty("playerListScale", "Unchanged").strip());
+		try (var reader = Files.newBufferedReader(CONFIG_PATH)) {
+			CONFIG.load(reader);
+			playerListScale = parseScale(CONFIG.getProperty("playerListScale", "Unchanged").strip());
 		} catch (IOException | IllegalArgumentException exception) {
-			OneGUIOneScale.LOGGER.warn("Cannot read player list scale from {}. Using Unchanged.", config, exception);
+			OneGUIOneScale.LOGGER.warn("Cannot read player list scale from {}. Using Unchanged.", CONFIG_PATH, exception);
+		}
+	}
+
+	public static OptionInstance<Integer> createPlayerListScaleOption(Options options) {
+		// The debug scale's value set supplies the current window limits and vanilla cycle button.
+		var scales = options.debugGuiScale().values();
+		return new OptionInstance<>(
+				"options.one-gui-one-scale.playerListScale",
+				OptionInstance.cachedConstantTooltip(Component.translatable("options.one-gui-one-scale.playerListScale.tooltip")),
+				(caption, scale) -> switch (scale) {
+					case UNCHANGED -> Component.translatable("options.debugGuiScale.unchanged");
+					case AUTO -> Component.translatable("options.guiScale.auto");
+					default -> Component.literal(Integer.toString(scale));
+				},
+				scales,
+				scales.validateValue(playerListScale).orElse(UNCHANGED),
+				OneGUIOneScaleClient::savePlayerListScale
+		);
+	}
+
+	private static void savePlayerListScale(int scale) {
+		playerListScale = scale;
+		CONFIG.setProperty("playerListScale", switch (scale) {
+			case UNCHANGED -> "Unchanged";
+			case AUTO -> "Auto";
+			default -> Integer.toString(scale);
+		});
+
+		try {
+			Files.createDirectories(CONFIG_PATH.getParent());
+			Path temporary = Files.createTempFile(CONFIG_PATH.getParent(), OneGUIOneScale.MOD_ID, ".tmp");
+			try {
+				try (var writer = Files.newBufferedWriter(temporary)) {
+					CONFIG.store(writer, "Player List (Tab) GUI scale. Use Unchanged, Auto, or a positive integer.");
+				}
+				Files.move(temporary, CONFIG_PATH, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+			} finally {
+				Files.deleteIfExists(temporary);
+			}
+		} catch (IOException exception) {
+			OneGUIOneScale.LOGGER.warn("Cannot save player list scale to {}.", CONFIG_PATH, exception);
 		}
 	}
 

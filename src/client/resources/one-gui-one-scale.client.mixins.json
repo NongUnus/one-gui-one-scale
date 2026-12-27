@@ -3,7 +3,8 @@
 	"package": "com.nongunus.oneguionescale.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"HudMixin"
+		"HudMixin",
+		"VideoSettingsScreenMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
