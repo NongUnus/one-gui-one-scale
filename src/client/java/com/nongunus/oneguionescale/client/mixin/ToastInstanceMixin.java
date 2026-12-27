@@ -1,6 +1,8 @@
 package com.nongunus.oneguionescale.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.mojang.blaze3d.platform.Window;
+import com.nongunus.oneguionescale.client.HudLayout;
 import com.nongunus.oneguionescale.client.HudScale;
 import com.nongunus.oneguionescale.client.ToastLayout;
 import net.minecraft.client.Minecraft;
@@ -54,10 +56,19 @@ public abstract class ToastInstanceMixin implements ToastLayout {
 
 		// Now Playing is outside the regular stack and enters from the left.
 		boolean nowPlaying = toast instanceof NowPlayingToast;
+		Minecraft minecraft = Minecraft.getInstance();
+		Window window = minecraft.getWindow();
 		float ratio = nowPlaying
-				? ToastLayout.fit(toast.width(), toast.height(), screenWidth, graphics.guiHeight(),
-						HudScale.TOAST.getRatio(Minecraft.getInstance()))
+				? ToastLayout.fit(toast.width(), toast.height(), HudLayout.viewportWidth(window),
+						HudLayout.viewportHeight(window), HudScale.TOAST.getRatio(minecraft))
 				: ogos$stackRatio;
+		if (!nowPlaying) {
+			// The slide animation uses the integer screen width, including its fractional overhang.
+			float offset = HudLayout.rightEdgeOffset(screenWidth, HudLayout.viewportWidth(window), 0);
+			if (offset != 0.0F) {
+				graphics.pose().translate(offset, 0);
+			}
+		}
 		if (ratio != 1.0F) {
 			graphics.pose().scaleAround(ratio, nowPlaying ? 0 : screenWidth, 0);
 		}

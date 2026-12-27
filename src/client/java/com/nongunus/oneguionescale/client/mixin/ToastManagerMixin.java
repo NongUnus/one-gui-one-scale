@@ -1,5 +1,7 @@
 package com.nongunus.oneguionescale.client.mixin;
 
+import com.mojang.blaze3d.platform.Window;
+import com.nongunus.oneguionescale.client.HudLayout;
 import com.nongunus.oneguionescale.client.HudScale;
 import com.nongunus.oneguionescale.client.ToastLayout;
 import net.minecraft.client.Minecraft;
@@ -25,7 +27,9 @@ public abstract class ToastManagerMixin {
 	)
 	private void fitVisibleToasts(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		if (!HudScale.TOAST.isUnchanged()) {
-			ToastLayout.fitStack(visibleToasts, graphics.guiWidth(), graphics.guiHeight(), HudScale.TOAST.getRatio(minecraft));
+			Window window = minecraft.getWindow();
+			ToastLayout.fitStack(visibleToasts, HudLayout.viewportWidth(window), HudLayout.viewportHeight(window),
+					HudScale.TOAST.getRatio(minecraft));
 		}
 	}
 }

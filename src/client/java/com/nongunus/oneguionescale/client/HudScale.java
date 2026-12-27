@@ -131,7 +131,14 @@ public enum HudScale {
 	}
 
 	public float getRatio(Minecraft minecraft) {
-		return (float) getScale(minecraft) / minecraft.getWindow().getGuiScale();
+		if (isUnchanged()) {
+			return 1.0F;
+		}
+		int guiScale = minecraft.getWindow().getGuiScale();
+		if (guiScale <= 0) {
+			return 1.0F;
+		}
+		return (float) getScale(minecraft) / guiScale;
 	}
 
 	public static void renderAround(GuiGraphicsExtractor graphics, float ratio, int anchorX, int anchorY, Runnable render) {
