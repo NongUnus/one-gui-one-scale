@@ -10,7 +10,7 @@
 	"options.one-gui-one-scale.actionBarScale.tooltip": "Sets the GUI scale for messages above the hotbar. Unchanged uses the global GUI scale. Auto uses half the maximum scale, with a minimum of 1.",
 	"options.one-gui-one-scale.titleScale": "Title GUI Scale",
 	"options.one-gui-one-scale.titleScale.tooltip": "Sets the GUI scale for titles and subtitles together. Unchanged uses the global GUI scale. Auto uses half the maximum scale, with a minimum of 1.",
-	"options.one-gui-one-scale.soundSubtitlesScale": "Sound Subtitles GUI Scale",
+	"options.one-gui-one-scale.soundSubtitlesScale": "Closed Captions GUI Scale",
 	"options.one-gui-one-scale.soundSubtitlesScale.tooltip": "Sets the GUI scale for closed captions in the bottom-right corner. Unchanged uses the global GUI scale. Auto uses half the maximum scale, with a minimum of 1.",
 	"options.one-gui-one-scale.statusEffectScale": "Status Effect Icons GUI Scale",
 	"options.one-gui-one-scale.statusEffectScale.tooltip": "Sets the GUI scale for status effect icons in the top-right corner. Unchanged uses the global GUI scale. Auto uses half the maximum scale, with a minimum of 1.",

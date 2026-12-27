@@ -1,18 +1,27 @@
 package com.nongunus.oneguionescale.client;
 
+import com.google.gson.JsonParser;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HudScaleConfigTest {
@@ -22,6 +31,47 @@ class HudScaleConfigTest {
 	void resetScales() {
 		for (HudScale scale : HudScale.values()) {
 			scale.setValue(HudScale.UNCHANGED);
+		}
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"PLAYER_LIST, playerListScale, Player List GUI Scale",
+			"SCOREBOARD, scoreboardScale, Scoreboard GUI Scale",
+			"BOSS_BAR, bossBarScale, Boss Bar GUI Scale",
+			"ACTION_BAR, actionBarScale, Action Bar GUI Scale",
+			"TITLE, titleScale, Title GUI Scale",
+			"SOUND_SUBTITLES, soundSubtitlesScale, Closed Captions GUI Scale",
+			"STATUS_EFFECT, statusEffectScale, Status Effect Icons GUI Scale",
+			"TOAST, toastScale, Toast Notifications GUI Scale"
+	})
+	void eachSettingKeepsItsConfigKeyAndEnglishTranslations(HudScale scale, String key, String label)
+			throws IOException {
+		String captionKey = "options.one-gui-one-scale." + key;
+		var caption = assertInstanceOf(TranslatableContents.class, scale.getName().getContents());
+		var tooltip = assertInstanceOf(TranslatableContents.class, scale.getTooltip().getContents());
+		assertEquals(captionKey, caption.getKey());
+		assertEquals(captionKey + ".tooltip", tooltip.getKey());
+
+		var resource = getClass().getResourceAsStream("/assets/one-gui-one-scale/lang/en_us.json");
+		assertNotNull(resource);
+		try (var reader = new InputStreamReader(resource, StandardCharsets.UTF_8)) {
+			var translations = JsonParser.parseReader(reader).getAsJsonObject();
+			assertEquals("HUD Scale", translations.get("options.one-gui-one-scale.hudScale").getAsString());
+			assertEquals(label, translations.get(captionKey).getAsString());
+			assertFalse(translations.get(tooltip.getKey()).getAsString().isBlank());
+		}
+
+		var values = Map.of("Unchanged", -1, "Auto", 0, "3", 3);
+		for (var entry : values.entrySet()) {
+			var input = new Properties();
+			input.setProperty(key, entry.getKey());
+			scale.load(input);
+			assertEquals(entry.getValue(), scale.getValue());
+			assertEquals(entry.getValue(), scale.createOption(4).get());
+			var output = new Properties();
+			scale.store(output);
+			assertEquals(input, output);
 		}
 	}
 
