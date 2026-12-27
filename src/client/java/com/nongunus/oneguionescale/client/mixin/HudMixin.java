@@ -6,9 +6,11 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.Window;
 import com.nongunus.oneguionescale.client.HudScale;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
 import org.joml.Matrix3x2fStack;
@@ -17,6 +19,26 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Hud.class)
 public abstract class HudMixin {
+	@WrapOperation(
+			method = "extractOverlayMessage",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;textWithBackdrop(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIII)V")
+	)
+	private void scaleActionBar(GuiGraphicsExtractor graphics, Font font, Component message, int x, int y,
+			int width, int color, Operation<Void> original) {
+		Minecraft minecraft = Minecraft.getInstance();
+		int scale = HudScale.ACTION_BAR.getScale(minecraft);
+		int guiScale = minecraft.getWindow().getGuiScale();
+		if (scale == guiScale) {
+			original.call(graphics, font, message, x, y, width, color);
+			return;
+		}
+
+		// Vanilla has already centered the pose. Keep the backdrop's lower edge above the item name.
+		int backdropBottom = y + font.lineHeight + 2;
+		HudScale.renderAround(graphics, (float) scale / guiScale, 0, backdropBottom,
+				() -> original.call(graphics, font, message, x, y, width, color));
+	}
+
 	@WrapOperation(
 			method = "extractTabList",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V")

@@ -14,7 +14,8 @@ import java.util.Properties;
 public enum HudScale {
 	PLAYER_LIST("playerListScale"),
 	SCOREBOARD("scoreboardScale"),
-	BOSS_BAR("bossBarScale");
+	BOSS_BAR("bossBarScale"),
+	ACTION_BAR("actionBarScale");
 
 	static final int UNCHANGED = Options.DEBUG_GUI_SCALE_UNCHANGED;
 	private static final int AUTO = Options.AUTO_GUI_SCALE;
