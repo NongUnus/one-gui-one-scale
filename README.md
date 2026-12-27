@@ -1,10 +1,12 @@
 # One GUI One Scale
 
-One GUI One Scale (OGOS) is a client-side Fabric mod for Minecraft 26.4 by NongUnus. It lets you scale eight HUD elements independently of the global GUI scale and the debug screen scale.
+One GUI One Scale (OGOS) is a client-side Fabric mod for Minecraft 26.4 and 26.4.1 by NongUnus. It lets you scale eight HUD elements independently of the global GUI scale and the debug screen scale.
 
 ## Installation
 
-Use Minecraft 26.4 with Java 25, Fabric Loader 0.20.1 or later, and Fabric API. Place the OGOS mod JAR in the client's `mods` folder. Sodium is optional.
+Use Minecraft 26.4 or 26.4.1 with Java 25, Fabric Loader 0.20.1 or later, and Fabric API for your Minecraft version. Place the OGOS mod JAR in the client's `mods` folder. Sodium is optional.
+
+Minecraft 26.4 passed manual testing. Minecraft 26.4.1 passed static checks and regression tests and awaits in-game testing.
 
 ## Settings
 
