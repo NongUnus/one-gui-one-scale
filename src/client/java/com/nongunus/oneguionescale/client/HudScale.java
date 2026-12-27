@@ -13,13 +13,15 @@ public enum HudScale {
 	PLAYER_LIST("playerListScale"),
 	SCOREBOARD("scoreboardScale");
 
-	private static final int UNCHANGED = Options.DEBUG_GUI_SCALE_UNCHANGED;
+	static final int UNCHANGED = Options.DEBUG_GUI_SCALE_UNCHANGED;
 	private static final int AUTO = Options.AUTO_GUI_SCALE;
 	private final String key;
+	private final String captionKey;
 	private int value = UNCHANGED;
 
 	HudScale(String key) {
 		this.key = key;
+		this.captionKey = "options." + OneGUIOneScale.MOD_ID + "." + key;
 	}
 
 	void load(Properties config) {
@@ -54,22 +56,41 @@ public enum HudScale {
 		});
 	}
 
+	int getValue() {
+		return value;
+	}
+
+	void setValue(int value) {
+		this.value = value;
+	}
+
+	Component getName() {
+		return Component.translatable(captionKey);
+	}
+
+	Component getTooltip() {
+		return Component.translatable(captionKey + ".tooltip");
+	}
+
+	static Component formatValue(int scale) {
+		return switch (scale) {
+			case UNCHANGED -> Component.translatable("options.debugGuiScale.unchanged");
+			case AUTO -> Component.translatable("options.guiScale.auto");
+			default -> Component.literal(Integer.toString(scale));
+		};
+	}
+
 	public OptionInstance<Integer> createOption(Options options) {
 		// Reuse the debug scale's window limits and cycle button without changing its value.
 		var scales = options.debugGuiScale().values();
-		String captionKey = "options." + OneGUIOneScale.MOD_ID + "." + key;
 		return new OptionInstance<>(
 				captionKey,
-				OptionInstance.cachedConstantTooltip(Component.translatable(captionKey + ".tooltip")),
-				(caption, scale) -> switch (scale) {
-					case UNCHANGED -> Component.translatable("options.debugGuiScale.unchanged");
-					case AUTO -> Component.translatable("options.guiScale.auto");
-					default -> Component.literal(Integer.toString(scale));
-				},
+				OptionInstance.cachedConstantTooltip(getTooltip()),
+				(caption, scale) -> formatValue(scale),
 				scales,
 				scales.validateValue(value).orElse(UNCHANGED),
 				scale -> {
-					value = scale;
+					setValue(scale);
 					OneGUIOneScaleClient.saveConfig();
 				}
 		);

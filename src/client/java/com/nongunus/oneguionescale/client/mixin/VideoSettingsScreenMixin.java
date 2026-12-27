@@ -1,6 +1,7 @@
 package com.nongunus.oneguionescale.client.mixin;
 
 import com.nongunus.oneguionescale.client.HudScale;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
@@ -23,6 +24,9 @@ public abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
 					ordinal = 0, shift = At.Shift.AFTER)
 	)
 	private void addHudScales(CallbackInfo ci) {
+		if (FabricLoader.getInstance().isModLoaded("sodium")) {
+			return;
+		}
 		for (HudScale scale : HudScale.values()) {
 			list.addBig(scale.createOption(options));
 		}

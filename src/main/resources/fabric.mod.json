@@ -20,6 +20,9 @@
 		],
 		"client": [
 			"com.nongunus.oneguionescale.client.OneGUIOneScaleClient"
+		],
+		"sodium:config_api_user": [
+			"com.nongunus.oneguionescale.client.SodiumConfig"
 		]
 	},
 	"mixins": [
