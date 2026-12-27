@@ -11,16 +11,13 @@ import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.blaze3d.platform.Window;
 import com.nongunus.oneguionescale.client.HudLayout;
 import com.nongunus.oneguionescale.client.HudScale;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
-import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.scores.Objective;
-import net.minecraft.world.scores.Scoreboard;
 import org.joml.Matrix3x2fStack;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -39,17 +36,16 @@ public abstract class HudMixin {
 	@Unique private boolean ogos$scoreboardPushed;
 
 	@WrapMethod(method = "extractEffects")
-	private void restoreEffectsTransform(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker,
-			Operation<Void> original) {
+	private void restoreEffectsTransform(GuiGraphicsExtractor graphics, Operation<Void> original) {
 		if (HudScale.STATUS_EFFECT.isUnchanged()) {
-			original.call(graphics, deltaTracker);
+			original.call(graphics);
 			return;
 		}
 
 		boolean previouslyPushed = ogos$effectsPushed;
 		ogos$effectsPushed = false;
 		try {
-			original.call(graphics, deltaTracker);
+			original.call(graphics);
 		} finally {
 			if (ogos$effectsPushed) {
 				graphics.pose().popMatrix();
@@ -166,38 +162,6 @@ public abstract class HudMixin {
 		try {
 			pose.scaleAround(ratio, 0, backdropBottom);
 			original.call(graphics, font, message, x, y, width, color);
-		} finally {
-			pose.popMatrix();
-		}
-	}
-
-	@WrapOperation(
-			method = "extractTabList",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V")
-	)
-	private void scalePlayerList(PlayerTabOverlay overlay, GuiGraphicsExtractor graphics, int width,
-			Scoreboard scoreboard, Objective objective, Operation<Void> original) {
-		if (HudScale.PLAYER_LIST.isUnchanged()) {
-			original.call(overlay, graphics, width, scoreboard, objective);
-			return;
-		}
-
-		Window window = minecraft.getWindow();
-		int scale = HudScale.PLAYER_LIST.getScale(minecraft);
-		int guiScale = window.getGuiScale();
-		if (scale == guiScale || guiScale <= 0) {
-			original.call(overlay, graphics, width, scoreboard, objective);
-			return;
-		}
-
-		// Match Window.setGuiScale's ceiling division for centering, column sizing, and header/footer wrapping.
-		float ratio = (float) scale / guiScale;
-		int scaledWidth = HudLayout.scaledDimension(window.getWidth(), scale);
-		Matrix3x2fStack pose = graphics.pose();
-		pose.pushMatrix();
-		try {
-			pose.scale(ratio, ratio);
-			original.call(overlay, graphics, scaledWidth, scoreboard, objective);
 		} finally {
 			pose.popMatrix();
 		}

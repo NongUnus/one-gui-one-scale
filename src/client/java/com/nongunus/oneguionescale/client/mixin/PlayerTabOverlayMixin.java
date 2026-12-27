@@ -17,6 +17,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+import org.joml.Matrix3x2fStack;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -37,7 +38,40 @@ public abstract class PlayerTabOverlayMixin {
 	@Unique private boolean ogos$hasFooter;
 	@Unique private int ogos$footerLines;
 
-	@WrapMethod(method = "extractRenderState")
+	// Vanilla handles visibility and narration before calling extractContents.
+	@WrapOperation(
+			method = "extractRenderState",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V")
+	)
+	private void scalePlayerList(PlayerTabOverlay overlay, GuiGraphicsExtractor graphics, int width,
+			Scoreboard scoreboard, Objective objective, Operation<Void> original) {
+		if (HudScale.PLAYER_LIST.isUnchanged()) {
+			original.call(overlay, graphics, width, scoreboard, objective);
+			return;
+		}
+
+		Window window = minecraft.getWindow();
+		int scale = HudScale.PLAYER_LIST.getScale(minecraft);
+		int guiScale = window.getGuiScale();
+		if (scale == guiScale || guiScale <= 0) {
+			original.call(overlay, graphics, width, scoreboard, objective);
+			return;
+		}
+
+		// Match Window.setGuiScale's ceiling division for centering, column sizing, and header/footer wrapping.
+		float ratio = (float) scale / guiScale;
+		int scaledWidth = HudLayout.scaledDimension(window.getWidth(), scale);
+		Matrix3x2fStack pose = graphics.pose();
+		pose.pushMatrix();
+		try {
+			pose.scale(ratio, ratio);
+			original.call(overlay, graphics, scaledWidth, scoreboard, objective);
+		} finally {
+			pose.popMatrix();
+		}
+	}
+
+	@WrapMethod(method = "extractContents")
 	private void restorePlayerListTransform(GuiGraphicsExtractor graphics, int screenWidth, Scoreboard scoreboard,
 			Objective displayObjective, Operation<Void> original) {
 		if (HudScale.PLAYER_LIST.isUnchanged()) {
@@ -80,7 +114,7 @@ public abstract class PlayerTabOverlayMixin {
 	}
 
 	@ModifyExpressionValue(
-			method = "extractRenderState",
+			method = "extractContents",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;getPlayerInfos()Ljava/util/List;")
 	)
 	private List<?> capturePlayerLayout(List<?> playerInfos) {
@@ -91,7 +125,7 @@ public abstract class PlayerTabOverlayMixin {
 	}
 
 	@ModifyExpressionValue(
-			method = "extractRenderState",
+			method = "extractContents",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;width(Lnet/minecraft/network/chat/FormattedText;)I",
 					ordinal = 0)
 	)
@@ -107,7 +141,7 @@ public abstract class PlayerTabOverlayMixin {
 	}
 
 	@ModifyExpressionValue(
-			method = "extractRenderState",
+			method = "extractContents",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;width(Lnet/minecraft/network/chat/FormattedText;)I",
 					ordinal = 1)
 	)
@@ -119,7 +153,7 @@ public abstract class PlayerTabOverlayMixin {
 	}
 
 	@ModifyExpressionValue(
-			method = "extractRenderState",
+			method = "extractContents",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;split(Lnet/minecraft/network/chat/FormattedText;I)Ljava/util/List;",
 					ordinal = 0)
 	)
@@ -132,7 +166,7 @@ public abstract class PlayerTabOverlayMixin {
 	}
 
 	@ModifyExpressionValue(
-			method = "extractRenderState",
+			method = "extractContents",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;split(Lnet/minecraft/network/chat/FormattedText;I)Ljava/util/List;",
 					ordinal = 1)
 	)
@@ -145,13 +179,13 @@ public abstract class PlayerTabOverlayMixin {
 	}
 
 	@WrapOperation(
-			method = "extractRenderState",
+			method = "extractContents",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V")
 	)
 	private void fitBeforeFirstFill(GuiGraphicsExtractor graphics, int x1, int y1, int x2, int y2, int color,
 			Operation<Void> original, @Local boolean showHead, @Local(index = 14) int widthForScore,
 			@Local(index = 15) int slotWidth, @Local(index = 16) int firstX) {
-		// 26.3 keeps the score field, capped slot width and first column X in slots 14–16.
+		// These slots are live at all four fills, including the optional header.
 		if (!ogos$appliedFit && ogos$players != null) {
 			ogos$appliedFit = true;
 			Window window = minecraft.getWindow();
