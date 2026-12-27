@@ -5,13 +5,16 @@ import com.nongunus.oneguionescale.OneGUIOneScale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import org.joml.Matrix3x2fStack;
 
 import java.util.Properties;
 
 public enum HudScale {
 	PLAYER_LIST("playerListScale"),
-	SCOREBOARD("scoreboardScale");
+	SCOREBOARD("scoreboardScale"),
+	BOSS_BAR("bossBarScale");
 
 	static final int UNCHANGED = Options.DEBUG_GUI_SCALE_UNCHANGED;
 	private static final int AUTO = Options.AUTO_GUI_SCALE;
@@ -104,5 +107,16 @@ public enum HudScale {
 
 		int scale = window.calculateScale(value, minecraft.isEnforceUnicode());
 		return value == AUTO ? Math.max(1, scale / 2) : scale;
+	}
+
+	public static void renderAround(GuiGraphicsExtractor graphics, float ratio, int anchorX, int anchorY, Runnable render) {
+		Matrix3x2fStack pose = graphics.pose();
+		pose.pushMatrix();
+		try {
+			pose.scaleAround(ratio, anchorX, anchorY);
+			render.run();
+		} finally {
+			pose.popMatrix();
+		}
 	}
 }

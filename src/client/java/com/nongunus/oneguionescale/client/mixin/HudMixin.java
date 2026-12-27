@@ -55,14 +55,7 @@ public abstract class HudMixin {
 		}
 
 		// Vanilla positions the sidebar relative to the right edge and the vertical midpoint.
-		float ratio = (float) scale / guiScale;
-		Matrix3x2fStack pose = graphics.pose();
-		pose.pushMatrix();
-		try {
-			pose.scaleAround(ratio, graphics.guiWidth(), graphics.guiHeight() / 2);
-			original.call(graphics, objective);
-		} finally {
-			pose.popMatrix();
-		}
+		HudScale.renderAround(graphics, (float) scale / guiScale, graphics.guiWidth(), graphics.guiHeight() / 2,
+				() -> original.call(graphics, objective));
 	}
 }

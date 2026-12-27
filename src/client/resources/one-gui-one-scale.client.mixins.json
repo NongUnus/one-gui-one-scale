@@ -3,6 +3,7 @@
 	"package": "com.nongunus.oneguionescale.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"BossHealthOverlayMixin",
 		"HudMixin",
 		"VideoSettingsScreenMixin"
 	],
