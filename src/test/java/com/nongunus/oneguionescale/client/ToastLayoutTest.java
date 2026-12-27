@@ -97,6 +97,22 @@ class ToastLayoutTest {
 	}
 
 	@Test
+	void fractionalViewportFitsBothToastDirectionsAndKeepsSlideDistance() {
+		float width = 1280.0F / 3;
+		float height = 721.0F / 3;
+		int screenWidth = HudLayout.scaledDimension(1280, 3);
+		var toast = new Entry(427, 32, 0);
+		ToastLayout.fitStack(List.of(toast), width, height, 1.0F);
+		float offset = HudLayout.rightEdgeOffset(screenWidth, width, 0);
+		assertEquals(width / 427, toast.ratio, 0.0001F);
+		assertEquals(0.0F, toast.left(screenWidth, 1.0F) + offset, 0.0001F);
+		assertEquals(width / 2, toast.left(screenWidth, 0.5F) + offset, 0.0001F);
+		assertEquals(width, toast.left(screenWidth, 0.0F) + offset, 0.0001F);
+		assertEquals(width / 427, ToastLayout.fit(427, 32, width, height, 1.0F), 0.0001F);
+		assertEquals(height / 241, ToastLayout.fit(160, 241, width, height, 1.0F), 0.0001F);
+	}
+
+	@Test
 	void nonPositiveDimensionsAlwaysYieldFinitePositiveRatio() {
 		float[] ratios = {
 				ToastLayout.fit(0, 0, 0, 0, 2.0F),

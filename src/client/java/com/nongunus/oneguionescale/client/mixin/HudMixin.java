@@ -5,6 +5,9 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.blaze3d.platform.Window;
 import com.nongunus.oneguionescale.client.HudLayout;
 import com.nongunus.oneguionescale.client.HudScale;
@@ -15,7 +18,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
@@ -25,24 +27,16 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 @Mixin(Hud.class)
 public abstract class HudMixin {
 	@Shadow @Final private Minecraft minecraft;
-	@Shadow private Component title;
 	@Shadow private Component subtitle;
-	@Shadow public abstract Font getFont();
 
 	@Unique private boolean ogos$effectsPushed;
 	@Unique private boolean ogos$scoreboardPushed;
-	@Unique private int ogos$titleWidth = -1;
-	@Unique private int ogos$subtitleWidth = -1;
 
 	@WrapMethod(method = "extractEffects")
 	private void restoreEffectsTransform(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker,
@@ -71,20 +65,15 @@ public abstract class HudMixin {
 	private List<MobEffectInstance> scaleStatusEffects(Ordering<MobEffectInstance> ordering,
 			Iterable<MobEffectInstance> activeEffects, Operation<List<MobEffectInstance>> original,
 			@Local(argsOnly = true) GuiGraphicsExtractor graphics) {
+		List<MobEffectInstance> sorted = original.call(ordering, activeEffects);
 		if (HudScale.STATUS_EFFECT.isUnchanged()) {
-			return original.call(ordering, activeEffects);
+			return sorted;
 		}
 
 		int beneficial = 0;
 		int harmful = 0;
-		List<MobEffectInstance> visible = null;
-		int capacity = activeEffects instanceof Collection<?> collection ? collection.size() : 4;
-		for (MobEffectInstance effect : activeEffects) {
+		for (MobEffectInstance effect : sorted) {
 			if (effect.showIcon()) {
-				if (visible == null) {
-					visible = new ArrayList<>(capacity);
-				}
-				visible.add(effect);
 				if (effect.getEffect().value().isBeneficial()) {
 					beneficial++;
 				} else {
@@ -92,67 +81,65 @@ public abstract class HudMixin {
 				}
 			}
 		}
-		if (visible == null) {
-			return List.of();
+		if (beneficial == 0 && harmful == 0) {
+			return sorted;
 		}
 
-		visible.sort(ordering);
 		// Keep the first background's top-right corner fixed, including the demo timer's 15-unit offset.
 		int top = minecraft.isDemo() ? 16 : 1;
+		Window window = minecraft.getWindow();
 		float ratio = HudLayout.fitStatusEffects(beneficial, harmful, top,
-				graphics.guiWidth(), graphics.guiHeight(), HudScale.STATUS_EFFECT.getRatio(minecraft));
+				HudLayout.viewportWidth(window), HudLayout.viewportHeight(window),
+				HudScale.STATUS_EFFECT.getRatio(minecraft));
 		if (ratio != 1.0F) {
 			graphics.pose().pushMatrix();
 			graphics.pose().scaleAround(ratio, graphics.guiWidth() - 1, top);
 			ogos$effectsPushed = true;
 		}
-		return visible;
-	}
-
-	@Inject(
-			method = "extractTitle",
-			at = @At(value = "INVOKE", target = "Lorg/joml/Matrix3x2fStack;translate(FF)Lorg/joml/Matrix3x2f;",
-					shift = At.Shift.AFTER)
-	)
-	private void scaleTitle(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
-		ogos$titleWidth = -1;
-		ogos$subtitleWidth = -1;
-		if (HudScale.TITLE.isUnchanged()) {
-			return;
-		}
-
-		// Both lines share this centered pose before vanilla applies their individual scales.
-		Font font = getFont();
-		int titleWidth = font.width(title);
-		boolean hasSubtitle = subtitle != null;
-		int subtitleWidth = hasSubtitle ? font.width(subtitle) : 0;
-		ogos$titleWidth = titleWidth;
-		ogos$subtitleWidth = hasSubtitle ? subtitleWidth : -1;
-
-		boolean hasBackdrop = minecraft.options.getBackgroundColor(0.0F) != 0;
-		float ratio = HudLayout.fitTitle(titleWidth, hasSubtitle, subtitleWidth, hasBackdrop,
-				graphics.guiWidth(), graphics.guiHeight(), HudScale.TITLE.getRatio(minecraft));
-		if (ratio != 1.0F) {
-			graphics.pose().scale(ratio, ratio);
-		}
+		return sorted;
 	}
 
 	@WrapOperation(
 			method = "extractTitle",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;width(Lnet/minecraft/network/chat/FormattedText;)I")
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;textWithBackdrop(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIII)V")
 	)
-	private int reuseTitleWidth(Font font, FormattedText text, Operation<Integer> original) {
-		if (text == title && ogos$titleWidth >= 0) {
-			int width = ogos$titleWidth;
-			ogos$titleWidth = -1;
-			return width;
+	private void scaleTitle(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y,
+			int width, int color, Operation<Void> original, @Share("titleDraw") LocalRef<Runnable> titleDraw,
+			@Share("titleWidth") LocalIntRef titleWidth) {
+		if (HudScale.TITLE.isUnchanged()) {
+			original.call(graphics, font, text, x, y, width, color);
+			return;
 		}
-		if (text == subtitle && ogos$subtitleWidth >= 0) {
-			int width = ogos$subtitleWidth;
-			ogos$subtitleWidth = -1;
-			return width;
+
+		// Vanilla measures the subtitle after the first draw. Wait for that width so
+		// both original Font.width calls and any wrappers around them run exactly once.
+		Runnable pending = titleDraw.get();
+		if (pending == null && subtitle != null) {
+			titleWidth.set(width);
+			titleDraw.set(() -> original.call(graphics, font, text, x, y, width, color));
+			return;
 		}
-		return original.call(font, text);
+
+		Window window = minecraft.getWindow();
+		boolean hasBackdrop = minecraft.options.getBackgroundColor(0.0F) != 0;
+		float ratio = HudLayout.fitTitle(pending == null ? width : titleWidth.get(), pending != null,
+				pending == null ? 0 : width, hasBackdrop, HudLayout.viewportWidth(window),
+				HudLayout.viewportHeight(window), HudScale.TITLE.getRatio(minecraft));
+		Matrix3x2fStack pose = graphics.pose();
+		if (ratio != 1.0F) {
+			pose.scale(ratio, ratio);
+		}
+		if (pending != null) {
+			// The subtitle pose is already at 2x. Restore the title's 4x for its draw.
+			pose.pushMatrix();
+			try {
+				pose.scale(2.0F, 2.0F);
+				pending.run();
+			} finally {
+				pose.popMatrix();
+			}
+		}
+		original.call(graphics, font, text, x, y, width, color);
 	}
 
 	@WrapOperation(
@@ -249,10 +236,17 @@ public abstract class HudMixin {
 			int guiHeight = graphics.guiHeight();
 			int contentWidth = Math.max(0, guiWidth - x1 - 5);
 			int entriesCount = Math.max(0, (guiHeight / 2 - y1 - 10) / 6);
+			Window window = minecraft.getWindow();
+			float viewportWidth = HudLayout.viewportWidth(window);
 			float ratio = HudLayout.fitScoreboard(contentWidth, entriesCount,
-					guiWidth, guiHeight, HudScale.SCOREBOARD.getRatio(minecraft));
+					viewportWidth, HudLayout.viewportHeight(window), HudScale.SCOREBOARD.getRatio(minecraft));
 			if (ratio != 1.0F) {
 				graphics.pose().pushMatrix();
+				// The sidebar's one-unit right margin shrinks along with the sidebar.
+				float offset = HudLayout.rightEdgeOffset(guiWidth, viewportWidth, ratio);
+				if (offset != 0.0F) {
+					graphics.pose().translate(offset, 0);
+				}
 				graphics.pose().scaleAround(ratio, guiWidth, guiHeight / 2);
 				ogos$scoreboardPushed = true;
 			}

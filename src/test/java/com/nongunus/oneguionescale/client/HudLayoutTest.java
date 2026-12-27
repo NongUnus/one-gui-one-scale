@@ -1,8 +1,17 @@
 package com.nongunus.oneguionescale.client;
 
+import com.google.common.collect.Ordering;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.nongunus.oneguionescale.client.mixin.HudMixin;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.effect.MobEffectInstance;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HudLayoutTest {
@@ -40,6 +49,67 @@ class HudLayoutTest {
 		// Restores full requested scale (fit == 1.0F) once space returns.
 		assertEquals(1.0F, HudLayout.fitPlayerList(480, 300, 10, true, 2, true, 2, 480.0F, 270.0F));
 		assertEquals(1.0F, HudLayout.fitPlayerList(480, 300, 20, true, 5, true, 5, 480.0F, 360.0F));
+	}
+
+	@Test
+	void cappedFourColumnListFitsTheLastNameAtScaleTwoOn640By480() {
+		int framebufferWidth = 640;
+		int framebufferHeight = 480;
+		int globalScale = 1;
+		int playerScale = 2;
+		int screenWidth = HudLayout.scaledDimension(framebufferWidth, playerScale);
+		float availableWidth = (float) framebufferWidth / playerScale;
+		var players = new HudLayout.PlayerList(80);
+		for (int player = 0; player < 80; player++) {
+			players.addName(player == 79 ? 100 : 40);
+		}
+		assertEquals(20, players.rows());
+		int slotWidth = (screenWidth - 50) / 4;
+		int columnsWidth = 4 * slotWidth + 3 * 5;
+		int anchorX = screenWidth / 2;
+		int firstX = anchorX - columnsWidth / 2;
+		int nameRight = firstX + 3 * (slotWidth + 5) + 9 + 100;
+		assertEquals(344, nameRight);
+		float backgroundFit = HudLayout.fitPlayerList(screenWidth, columnsWidth, players.rows(),
+				false, 0, false, 0, availableWidth, (float) framebufferHeight / playerScale);
+		assertEquals(1.0F, backgroundFit);
+		float fit = players.fitText(backgroundFit, anchorX, availableWidth, firstX, slotWidth, true, 0);
+		assertEquals(160.0F / 184, fit, 0.0001F);
+		float projectedRight = (anchorX + (nameRight - anchorX) * fit) * playerScale / globalScale;
+		assertEquals(framebufferWidth, projectedRight, 0.001F);
+
+		// A wider framebuffer restores the requested scale, even with the same names.
+		assertEquals(1.0F, players.fitText(1.0F, 240, 480, 19, 107, true, 0));
+	}
+
+	@Test
+	void playerListUsesEachColumnsNamesAndOnlyColumnsWithRenderedScores() {
+		var players = new HudLayout.PlayerList(80);
+		for (int player = 0; player < 80; player++) {
+			players.addName(player == 0 ? 100 : 40);
+			if (player == 59) {
+				players.markScore();
+			}
+		}
+		// The widest name is in column zero. The last score ends at 163 + 9 + 100 + 1 + 40.
+		assertEquals(1.0F, players.fitText(1.0F, 160, 320, 19, 67, true, 40));
+		// The 90-unit heart field reaches x=363, even though the last name fits.
+		assertEquals(160.0F / 203, players.fitText(1.0F, 160, 320, 19, 67, true, 90), 0.0001F);
+		assertEquals(160.0F / 194, players.fitText(1.0F, 160, 320, 19, 67, false, 90), 0.0001F);
+	}
+
+	@Test
+	void scoreInFinalColumnUsesVanillasSharedScoreField() {
+		var players = new HudLayout.PlayerList(80);
+		for (int player = 0; player < 80; player++) {
+			players.addName(player == 0 ? 100 : 40);
+			if (player == 79) {
+				players.markScore();
+			}
+		}
+		// The right-aligned score ends at 235 + 9 + 100 + 1 + 40 = 385.
+		assertEquals(160.0F / 225, players.fitText(1.0F, 160, 320, 19, 67, true, 40), 0.0001F);
+		assertEquals(0.5F, players.fitText(0.5F, 160, 320, 19, 67, true, 40));
 	}
 
 	@Test
@@ -140,6 +210,59 @@ class HudLayoutTest {
 
 		// Fewer effects restore requested scale.
 		assertEquals(2.0F, HudLayout.fitStatusEffects(4, 1, 1, 640, 360, 2.0F));
+	}
+
+	@Test
+	void statusEffectWrapperUsesTheOriginalOperationsFilteredList() throws ReflectiveOperationException {
+		var handler = HudMixin.class.getDeclaredMethod("scaleStatusEffects", Ordering.class, Iterable.class,
+				Operation.class, GuiGraphicsExtractor.class);
+		handler.setAccessible(true);
+		var ordering = Ordering.<MobEffectInstance>natural().reverse();
+		var effects = new ArrayList<MobEffectInstance>();
+		var filtered = new ArrayList<MobEffectInstance>();
+		Operation<List<MobEffectInstance>> original = arguments -> {
+			assertSame(ordering, arguments[0]);
+			assertSame(effects, arguments[1]);
+			return filtered;
+		};
+
+		int saved = HudScale.STATUS_EFFECT.getValue();
+		try {
+			HudScale.STATUS_EFFECT.setValue(2);
+			// A wrapper that filters out every icon must also skip window and pose access.
+			assertSame(filtered, handler.invoke(new HudMixin() {}, ordering, effects, original, null));
+		} finally {
+			HudScale.STATUS_EFFECT.setValue(saved);
+		}
+	}
+
+	@Test
+	void titleUsesIntegerAnchorAndFractionalRightEdgeAt1280By720() {
+		float viewportWidth = 1280.0F / 3;
+		float viewportHeight = 720.0F / 3;
+		int anchorX = HudLayout.scaledDimension(1280, 3) / 2;
+		float fit = HudLayout.fitTitle(103, false, 0, true, viewportWidth, viewportHeight, 1.0F);
+		assertEquals(213, anchorX);
+		assertEquals((viewportWidth - anchorX) / 216, fit, 0.0001F);
+		assertEquals(1280.0F, (anchorX + 216 * fit) * 3, 0.001F);
+		// A width adjusted by another mod at the subtitle call also limits both lines.
+		float subtitleFit = HudLayout.fitTitle(20, true, 220, true, viewportWidth, viewportHeight, 1.0F);
+		assertEquals(anchorX / 224.0F, subtitleFit, 0.0001F);
+	}
+
+	@Test
+	void fractionalViewportConstrainsSidebarsCaptionsAndEffects() {
+		float width = 1280.0F / 3;
+		float height = 721.0F / 3;
+		assertEquals(width / 427, HudLayout.fitScoreboard(422, 1, width, height, 1.0F), 0.0001F);
+		assertEquals((width - 1) / 426, HudLayout.fitSubtitles(424, 1, width, height, 1.0F), 0.0001F);
+		assertEquals((height - 30) / 220, HudLayout.fitSubtitles(40, 22, width, height, 1.0F), 0.0001F);
+		assertEquals((width - 1) / 424, HudLayout.fitStatusEffects(17, 0, 1, width, height, 2.0F), 0.0001F);
+		assertEquals((height - 16) / 50, HudLayout.fitStatusEffects(1, 1, 16, width, height, 5.0F), 0.0001F);
+
+		// A small sidebar's scaled one-unit margin can be smaller than the overhang.
+		assertEquals(-0.25F, HudLayout.rightEdgeOffset(321, 320.25F, 0.5F));
+		assertEquals(0.0F, HudLayout.rightEdgeOffset(321, 320.25F, 1.0F));
 	}
 
 	@Test

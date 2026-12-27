@@ -3,6 +3,7 @@ package com.nongunus.oneguionescale.client.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.platform.Window;
 import com.nongunus.oneguionescale.client.HudLayout;
 import com.nongunus.oneguionescale.client.HudScale;
 import net.minecraft.client.Minecraft;
@@ -53,8 +54,10 @@ public abstract class SubtitleOverlayMixin {
 		}
 
 		// Listener updates and empty checks have already run; anchor at row 0's bottom-right edge.
+		Window window = minecraft.getWindow();
 		float ratio = HudLayout.fitSubtitles(width, audibleSubtitles.size(),
-				graphics.guiWidth(), graphics.guiHeight(), HudScale.SOUND_SUBTITLES.getRatio(minecraft));
+				HudLayout.viewportWidth(window), HudLayout.viewportHeight(window),
+				HudScale.SOUND_SUBTITLES.getRatio(minecraft));
 		if (ratio != 1.0F) {
 			graphics.pose().pushMatrix();
 			graphics.pose().scaleAround(ratio, graphics.guiWidth() - 1, graphics.guiHeight() - 30);

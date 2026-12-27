@@ -4,15 +4,19 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.platform.Window;
 import com.nongunus.oneguionescale.client.HudLayout;
 import com.nongunus.oneguionescale.client.HudScale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,7 +31,7 @@ public abstract class PlayerTabOverlayMixin {
 	@Unique private boolean ogos$pushed;
 	@Unique private boolean ogos$appliedFit;
 	@Unique private int ogos$screenWidth;
-	@Unique private int ogos$rows;
+	@Unique private HudLayout.PlayerList ogos$players;
 	@Unique private boolean ogos$hasHeader;
 	@Unique private int ogos$headerLines;
 	@Unique private boolean ogos$hasFooter;
@@ -44,7 +48,7 @@ public abstract class PlayerTabOverlayMixin {
 		boolean prevPushed = ogos$pushed;
 		boolean prevApplied = ogos$appliedFit;
 		int prevScreenWidth = ogos$screenWidth;
-		int prevRows = ogos$rows;
+		HudLayout.PlayerList prevPlayers = ogos$players;
 		boolean prevHasHeader = ogos$hasHeader;
 		int prevHeaderLines = ogos$headerLines;
 		boolean prevHasFooter = ogos$hasFooter;
@@ -53,7 +57,7 @@ public abstract class PlayerTabOverlayMixin {
 		ogos$pushed = false;
 		ogos$appliedFit = false;
 		ogos$screenWidth = screenWidth;
-		ogos$rows = 0;
+		ogos$players = null;
 		ogos$hasHeader = false;
 		ogos$headerLines = 0;
 		ogos$hasFooter = false;
@@ -67,7 +71,7 @@ public abstract class PlayerTabOverlayMixin {
 			ogos$pushed = prevPushed;
 			ogos$appliedFit = prevApplied;
 			ogos$screenWidth = prevScreenWidth;
-			ogos$rows = prevRows;
+			ogos$players = prevPlayers;
 			ogos$hasHeader = prevHasHeader;
 			ogos$headerLines = prevHeaderLines;
 			ogos$hasFooter = prevHasFooter;
@@ -79,11 +83,39 @@ public abstract class PlayerTabOverlayMixin {
 			method = "extractRenderState",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;getPlayerInfos()Ljava/util/List;")
 	)
-	private List<?> capturePlayerRows(List<?> playerInfos) {
+	private List<?> capturePlayerLayout(List<?> playerInfos) {
 		if (!HudScale.PLAYER_LIST.isUnchanged()) {
-			ogos$rows = HudLayout.playerListRows(playerInfos.size());
+			ogos$players = new HudLayout.PlayerList(playerInfos.size());
 		}
 		return playerInfos;
+	}
+
+	@ModifyExpressionValue(
+			method = "extractRenderState",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;width(Lnet/minecraft/network/chat/FormattedText;)I",
+					ordinal = 0)
+	)
+	private int captureNameWidth(int width, @Local PlayerInfo info, @Local(argsOnly = true) Objective objective) {
+		if (ogos$players != null) {
+			ogos$players.addName(width);
+			if (objective != null && objective.getRenderType() == ObjectiveCriteria.RenderType.HEARTS
+					&& info.getGameMode() != GameType.SPECTATOR) {
+				ogos$players.markScore();
+			}
+		}
+		return width;
+	}
+
+	@ModifyExpressionValue(
+			method = "extractRenderState",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;width(Lnet/minecraft/network/chat/FormattedText;)I",
+					ordinal = 1)
+	)
+	private int captureScoreWidth(int width, @Local PlayerInfo info) {
+		if (ogos$players != null && width > 0 && info.getGameMode() != GameType.SPECTATOR) {
+			ogos$players.markScore();
+		}
+		return width;
 	}
 
 	@ModifyExpressionValue(
@@ -117,17 +149,21 @@ public abstract class PlayerTabOverlayMixin {
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V")
 	)
 	private void fitBeforeFirstFill(GuiGraphicsExtractor graphics, int x1, int y1, int x2, int y2, int color,
-			Operation<Void> original) {
-		if (!ogos$appliedFit && !HudScale.PLAYER_LIST.isUnchanged()) {
+			Operation<Void> original, @Local boolean showHead, @Local(index = 14) int widthForScore,
+			@Local(index = 15) int slotWidth, @Local(index = 16) int firstX) {
+		// 26.3 keeps the score field, capped slot width and first column X in slots 14–16.
+		if (!ogos$appliedFit && ogos$players != null) {
 			ogos$appliedFit = true;
 			Window window = minecraft.getWindow();
 			int scale = HudScale.PLAYER_LIST.getScale(minecraft);
 			float availableWidth = (float) window.getWidth() / scale;
 			float availableHeight = (float) window.getHeight() / scale;
 			int boxWidth = Math.max(0, x2 - x1 - 2);
-			float fit = HudLayout.fitPlayerList(ogos$screenWidth, boxWidth, ogos$rows,
+			float fit = HudLayout.fitPlayerList(ogos$screenWidth, boxWidth, ogos$players.rows(),
 					ogos$hasHeader, ogos$headerLines, ogos$hasFooter, ogos$footerLines,
 					availableWidth, availableHeight);
+			fit = ogos$players.fitText(fit, ogos$screenWidth / 2, availableWidth,
+					firstX, slotWidth, showHead, widthForScore);
 			if (fit < 1.0F) {
 				graphics.pose().pushMatrix();
 				graphics.pose().scaleAround(fit, ogos$screenWidth / 2, 0);

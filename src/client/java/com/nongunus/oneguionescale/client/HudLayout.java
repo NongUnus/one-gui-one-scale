@@ -1,5 +1,7 @@
 package com.nongunus.oneguionescale.client;
 
+import com.mojang.blaze3d.platform.Window;
+
 public final class HudLayout {
 	private static final int FONT_LINE_HEIGHT = 9;
 	private static final int BACKDROP_PADDING = 2;
@@ -12,6 +14,21 @@ public final class HudLayout {
 			return 0;
 		}
 		return Math.ceilDiv(framebufferSize, scale);
+	}
+
+	// GuiRenderer projects the framebuffer at its exact size. Window rounds up for layout.
+	public static float viewportWidth(Window window) {
+		return (float) window.getWidth() / Math.max(1, window.getGuiScale());
+	}
+
+	public static float viewportHeight(Window window) {
+		return (float) window.getHeight() / Math.max(1, window.getGuiScale());
+	}
+
+	// A right-anchored overlay can extend past the projected edge even after
+	// fitting its width. Only correct the part outside the framebuffer.
+	public static float rightEdgeOffset(int guiWidth, float viewportWidth, float inset) {
+		return Math.min(0.0F, viewportWidth - (guiWidth - inset));
 	}
 
 	public static int playerListRows(int playerCount) {
@@ -59,22 +76,69 @@ public final class HudLayout {
 		return fit;
 	}
 
+	// Vanilla measures the names before it caps slotWidth. Keep the widest name in
+	// each column, since the last column need not contain the widest name overall.
+	public static final class PlayerList {
+		private final int rows;
+		private final int[] nameWidths;
+		private int players;
+		private int maxNameWidth;
+		private int lastScoreColumn = -1;
+
+		public PlayerList(int playerCount) {
+			rows = playerListRows(playerCount);
+			nameWidths = new int[rows == 0 ? 0 : Math.ceilDiv(playerCount, rows)];
+		}
+
+		public int rows() {
+			return rows;
+		}
+
+		public void addName(int width) {
+			int column = players++ / rows;
+			nameWidths[column] = Math.max(nameWidths[column], width);
+			maxNameWidth = Math.max(maxNameWidth, width);
+		}
+
+		public void markScore() {
+			lastScoreColumn = (players - 1) / rows;
+		}
+
+		public float fitText(float fit, int anchorX, float availableWidth, int firstX,
+				int slotWidth, boolean showHead, int widthForScore) {
+			int headWidth = showHead ? 9 : 0;
+			int nameX = firstX + headWidth;
+			int right = firstX;
+			for (int width : nameWidths) {
+				right = Math.max(right, nameX + width);
+				nameX += slotWidth + 5;
+			}
+			// Scores are right-aligned in a shared field after the widest name.
+			if (lastScoreColumn >= 0 && widthForScore > 5) {
+				int scoreRight = firstX + lastScoreColumn * (slotWidth + 5)
+						+ headWidth + maxNameWidth + 1 + widthForScore;
+				right = Math.max(right, scoreRight);
+			}
+			return fitExtent(right - anchorX, availableWidth - anchorX, fit);
+		}
+	}
+
 	public static float fitScoreboard(int contentWidth, int entriesCount,
-			int guiWidth, int guiHeight, float requestedRatio) {
+			float viewportWidth, float viewportHeight, float requestedRatio) {
 		int entries = Math.max(0, entriesCount);
 		int totalWidth = Math.max(0, contentWidth) + 5;
 		int below = (entries * FONT_LINE_HEIGHT) / 3;
 		int above = (entries + 1) * FONT_LINE_HEIGHT + 1 - below;
-		int anchorY = guiHeight / 2;
+		int anchorY = (int) Math.ceil(viewportHeight) / 2;
 
-		float ratio = fitExtent(totalWidth, guiWidth, requestedRatio);
+		float ratio = fitExtent(totalWidth, viewportWidth, requestedRatio);
 		ratio = fitExtent(above, anchorY, ratio);
-		ratio = fitExtent(below, guiHeight - anchorY, ratio);
+		ratio = fitExtent(below, viewportHeight - anchorY, ratio);
 		return ratio;
 	}
 
 	public static float fitTitle(int titleWidth, boolean hasSubtitle, int subtitleWidth,
-			boolean hasBackdrop, int guiWidth, int guiHeight, float requestedRatio) {
+			boolean hasBackdrop, float viewportWidth, float viewportHeight, float requestedRatio) {
 		int pad = hasBackdrop ? BACKDROP_PADDING : 0;
 		int safeTitleWidth = Math.max(0, titleWidth);
 		int safeSubtitleWidth = hasSubtitle ? Math.max(0, subtitleWidth) : 0;
@@ -90,27 +154,28 @@ public final class HudLayout {
 			below = Math.max(below, (5 + FONT_LINE_HEIGHT + pad) * 2);
 		}
 
-		int centerX = guiWidth / 2;
-		int centerY = guiHeight / 2;
+		int centerX = (int) Math.ceil(viewportWidth) / 2;
+		int centerY = (int) Math.ceil(viewportHeight) / 2;
 		float ratio = fitExtent(left, centerX, requestedRatio);
-		ratio = fitExtent(right, guiWidth - centerX, ratio);
+		ratio = fitExtent(right, viewportWidth - centerX, ratio);
 		ratio = fitExtent(above, centerY, ratio);
-		ratio = fitExtent(below, guiHeight - centerY, ratio);
+		ratio = fitExtent(below, viewportHeight - centerY, ratio);
 		return ratio;
 	}
 
-	public static float fitSubtitles(int maxWidth, int rows, int guiWidth, int guiHeight, float requestedRatio) {
+	public static float fitSubtitles(int maxWidth, int rows, float viewportWidth, float viewportHeight,
+			float requestedRatio) {
 		int safeRows = Math.max(0, rows);
 		int boxWidth = (Math.max(0, maxWidth) / 2) * 2 + 2;
 		int boxHeight = safeRows * (FONT_LINE_HEIGHT + 1);
 
-		float ratio = fitExtent(boxWidth, guiWidth - 1, requestedRatio);
-		ratio = fitExtent(boxHeight, guiHeight - 30, ratio);
+		float ratio = fitExtent(boxWidth, viewportWidth - 1, requestedRatio);
+		ratio = fitExtent(boxHeight, viewportHeight - 30, ratio);
 		return ratio;
 	}
 
 	public static float fitStatusEffects(int beneficialCount, int harmfulCount, int top,
-			int guiWidth, int guiHeight, float requestedRatio) {
+			float viewportWidth, float viewportHeight, float requestedRatio) {
 		int maxCols = Math.max(Math.max(0, beneficialCount), Math.max(0, harmfulCount));
 		if (maxCols <= 0) {
 			return fitExtent(0.0F, 0.0F, requestedRatio);
@@ -118,8 +183,8 @@ public final class HudLayout {
 		int width = 25 * maxCols - 1;
 		int height = harmfulCount > 0 ? 50 : 24;
 
-		float ratio = fitExtent(width, guiWidth - 1, requestedRatio);
-		ratio = fitExtent(height, guiHeight - top, ratio);
+		float ratio = fitExtent(width, viewportWidth - 1, requestedRatio);
+		ratio = fitExtent(height, viewportHeight - top, ratio);
 		return ratio;
 	}
 }

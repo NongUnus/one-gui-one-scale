@@ -15,7 +15,7 @@ public interface ToastLayout {
 
 	void ogos$setRatio(float ratio);
 
-	static void fitStack(List<? extends ToastLayout> stack, int width, int height, float ratio) {
+	static void fitStack(List<? extends ToastLayout> stack, float width, float height, float ratio) {
 		// A new toast can fill an earlier slot. Keep vanilla's render order intact.
 		var ordered = new ArrayList<>(stack);
 		ordered.sort(Comparator.comparingInt(ToastLayout::ogos$firstSlotIndex));
@@ -34,7 +34,7 @@ public interface ToastLayout {
 		}
 	}
 
-	static float fit(int toastWidth, int bottom, int width, int height, float ratio) {
+	static float fit(int toastWidth, int bottom, float width, float height, float ratio) {
 		float fitted = HudLayout.fitExtent(toastWidth, width, ratio);
 		return HudLayout.fitExtent(bottom, height, fitted);
 	}
