@@ -22,6 +22,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Hud.class)
 public abstract class HudMixin {
+	@WrapMethod(method = "extractEffects")
+	private void scaleStatusEffects(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
+		Minecraft minecraft = Minecraft.getInstance();
+		float ratio = HudScale.STATUS_EFFECT.getRatio(minecraft);
+		if (ratio == 1.0F) {
+			original.call(graphics, deltaTracker);
+			return;
+		}
+
+		// Keep the first background's top-right corner fixed, including the demo timer's 15-unit offset.
+		int top = minecraft.isDemo() ? 16 : 1;
+		HudScale.renderAround(graphics, ratio, graphics.guiWidth() - 1, top,
+				() -> original.call(graphics, deltaTracker));
+	}
+
 	@Inject(
 			method = "extractTitle",
 			at = @At(value = "INVOKE", target = "Lorg/joml/Matrix3x2fStack;translate(FF)Lorg/joml/Matrix3x2f;",
