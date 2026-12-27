@@ -1,9 +1,10 @@
 package com.nongunus.oneguionescale.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.Window;
-import com.nongunus.oneguionescale.client.OneGUIOneScaleClient;
+import com.nongunus.oneguionescale.client.HudScale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -24,7 +25,7 @@ public abstract class HudMixin {
 			Scoreboard scoreboard, Objective objective, Operation<Void> original) {
 		Minecraft minecraft = Minecraft.getInstance();
 		Window window = minecraft.getWindow();
-		int scale = OneGUIOneScaleClient.getPlayerListScale(minecraft);
+		int scale = HudScale.PLAYER_LIST.getScale(minecraft);
 		int guiScale = window.getGuiScale();
 		if (scale == guiScale) {
 			original.call(overlay, graphics, width, scoreboard, objective);
@@ -38,6 +39,28 @@ public abstract class HudMixin {
 		try {
 			pose.scale(ratio, ratio);
 			original.call(overlay, graphics, window.getWidth() / scale, scoreboard, objective);
+		} finally {
+			pose.popMatrix();
+		}
+	}
+
+	@WrapMethod(method = "displayScoreboardSidebar")
+	private void scaleScoreboard(GuiGraphicsExtractor graphics, Objective objective, Operation<Void> original) {
+		Minecraft minecraft = Minecraft.getInstance();
+		int scale = HudScale.SCOREBOARD.getScale(minecraft);
+		int guiScale = minecraft.getWindow().getGuiScale();
+		if (scale == guiScale) {
+			original.call(graphics, objective);
+			return;
+		}
+
+		// Vanilla positions the sidebar relative to the right edge and the vertical midpoint.
+		float ratio = (float) scale / guiScale;
+		Matrix3x2fStack pose = graphics.pose();
+		pose.pushMatrix();
+		try {
+			pose.scaleAround(ratio, graphics.guiWidth(), graphics.guiHeight() / 2);
+			original.call(graphics, objective);
 		} finally {
 			pose.popMatrix();
 		}

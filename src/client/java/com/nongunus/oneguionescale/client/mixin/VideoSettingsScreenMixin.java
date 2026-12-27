@@ -1,6 +1,6 @@
 package com.nongunus.oneguionescale.client.mixin;
 
-import com.nongunus.oneguionescale.client.OneGUIOneScaleClient;
+import com.nongunus.oneguionescale.client.HudScale;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
@@ -22,7 +22,9 @@ public abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/OptionsList;addSmall([Lnet/minecraft/client/OptionInstance;)V",
 					ordinal = 0, shift = At.Shift.AFTER)
 	)
-	private void addPlayerListScale(CallbackInfo ci) {
-		list.addBig(OneGUIOneScaleClient.createPlayerListScaleOption(options));
+	private void addHudScales(CallbackInfo ci) {
+		for (HudScale scale : HudScale.values()) {
+			list.addBig(scale.createOption(options));
+		}
 	}
 }

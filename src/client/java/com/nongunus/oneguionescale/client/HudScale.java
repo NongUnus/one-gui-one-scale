@@ -1,0 +1,87 @@
+package com.nongunus.oneguionescale.client;
+
+import com.mojang.blaze3d.platform.Window;
+import com.nongunus.oneguionescale.OneGUIOneScale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.network.chat.Component;
+
+import java.util.Properties;
+
+public enum HudScale {
+	PLAYER_LIST("playerListScale"),
+	SCOREBOARD("scoreboardScale");
+
+	private static final int UNCHANGED = Options.DEBUG_GUI_SCALE_UNCHANGED;
+	private static final int AUTO = Options.AUTO_GUI_SCALE;
+	private final String key;
+	private int value = UNCHANGED;
+
+	HudScale(String key) {
+		this.key = key;
+	}
+
+	void load(Properties config) {
+		String raw = config.getProperty(key, "Unchanged").strip();
+		try {
+			value = parseScale(raw);
+		} catch (IllegalArgumentException exception) {
+			OneGUIOneScale.LOGGER.warn("Invalid {} value '{}'. Using Unchanged.", key, raw);
+			value = UNCHANGED;
+		}
+	}
+
+	private static int parseScale(String raw) {
+		if (raw.equalsIgnoreCase("Unchanged")) {
+			return UNCHANGED;
+		}
+		if (raw.equalsIgnoreCase("Auto")) {
+			return AUTO;
+		}
+		int scale = Integer.parseInt(raw);
+		if (scale < UNCHANGED) {
+			throw new IllegalArgumentException("Invalid scale: " + raw);
+		}
+		return scale;
+	}
+
+	void store(Properties config) {
+		config.setProperty(key, switch (value) {
+			case UNCHANGED -> "Unchanged";
+			case AUTO -> "Auto";
+			default -> Integer.toString(value);
+		});
+	}
+
+	public OptionInstance<Integer> createOption(Options options) {
+		// Reuse the debug scale's window limits and cycle button without changing its value.
+		var scales = options.debugGuiScale().values();
+		String captionKey = "options." + OneGUIOneScale.MOD_ID + "." + key;
+		return new OptionInstance<>(
+				captionKey,
+				OptionInstance.cachedConstantTooltip(Component.translatable(captionKey + ".tooltip")),
+				(caption, scale) -> switch (scale) {
+					case UNCHANGED -> Component.translatable("options.debugGuiScale.unchanged");
+					case AUTO -> Component.translatable("options.guiScale.auto");
+					default -> Component.literal(Integer.toString(scale));
+				},
+				scales,
+				scales.validateValue(value).orElse(UNCHANGED),
+				scale -> {
+					value = scale;
+					OneGUIOneScaleClient.saveConfig();
+				}
+		);
+	}
+
+	public int getScale(Minecraft minecraft) {
+		Window window = minecraft.getWindow();
+		if (value == UNCHANGED) {
+			return window.getGuiScale();
+		}
+
+		int scale = window.calculateScale(value, minecraft.isEnforceUnicode());
+		return value == AUTO ? Math.max(1, scale / 2) : scale;
+	}
+}
