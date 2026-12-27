@@ -35,14 +35,14 @@ class ToastLayoutTest {
 		for (Entry toast : stack) {
 			assertEquals(1.5F, toast.ratio);
 			assertEquals(240.0F, toast.left(480, 1.0F));
-			assertEquals(48.0F * toast.slot, toast.yPos(toast.slot) * toast.ratio);
+			assertEquals(48.0F * toast.slot, toast.top * toast.ratio);
 			assertTrue(toast.bottom() <= 240);
 		}
 		assertEquals(240.0F, stack.getLast().bottom());
 	}
 
 	@Test
-	void accountsForActualHeightAtNonzeroSlotAndKeepsNeighborsAligned() {
+	void mixedHeightsUseSlotPositionsWithoutOverlap() {
 		var first = new Entry(160, 32, 0);
 		var tall = new Entry(190, 56, 1);
 		var last = new Entry(160, 32, 3);
@@ -50,15 +50,31 @@ class ToastLayoutTest {
 		assertEquals(240.0F / 128, first.ratio);
 		assertEquals(first.ratio, tall.ratio);
 		assertEquals(first.ratio, last.ratio);
-		assertTrue(tall.bottom() <= 240);
+		assertEquals(32, tall.top);
+		assertEquals(96, last.top);
+		assertTrue(first.bottom() <= tall.top * tall.ratio);
+		assertTrue(tall.bottom() <= last.top * last.ratio);
 		assertEquals(240.0F, last.bottom());
 
-		// The tall toast can occupy the last two slots. Its bottom is 4 * 56, not 5 * 32.
+		// A tall toast in the last two slots ends at 3 * 32 + 56.
 		var atEnd = new Entry(190, 56, 3);
 		ToastLayout.fitStack(List.of(first, atEnd), 640, 240, 3.0F);
-		assertEquals(240.0F / 224, atEnd.ratio);
+		assertEquals(240.0F / 152, atEnd.ratio);
 		assertEquals(atEnd.ratio, first.ratio);
 		assertEquals(240.0F, atEnd.bottom(), 0.001F);
+	}
+
+	@Test
+	void growingToastPushesLaterSlotsDownEvenWhenRenderOrderDiffers() {
+		var later = new Entry(160, 32, 2);
+		var grown = new Entry(190, 80, 1);
+		var first = new Entry(160, 32, 0);
+		ToastLayout.fitStack(List.of(later, grown, first), 640, 240, 3.0F);
+		assertEquals(32, grown.top);
+		assertEquals(112, later.top);
+		assertEquals(240.0F / 144, later.ratio);
+		assertEquals(grown.bottom(), later.top * later.ratio);
+		assertEquals(240.0F, later.bottom(), 0.001F);
 	}
 
 	@Test
@@ -76,14 +92,15 @@ class ToastLayoutTest {
 	@Test
 	void fitsLeftAnchoredToastIndependentlyAndPreservesSmallerScale() {
 		var music = new Entry(400, 30, 0);
-		assertEquals(0.8F, ToastLayout.fit(music, 0, 320, 240, 3.0F));
-		assertEquals(0.5F, ToastLayout.fit(music, 0, 320, 240, 0.5F));
+		assertEquals(0.8F, ToastLayout.fit(music.width(), music.height(), 320, 240, 3.0F));
+		assertEquals(0.5F, ToastLayout.fit(music.width(), music.height(), 320, 240, 0.5F));
 	}
 
 	private static final class Entry implements ToastLayout, Toast {
 		private final int width;
 		private final int height;
 		private final int slot;
+		private int top;
 		private float ratio;
 
 		Entry(int width, int height, int slot) {
@@ -97,13 +114,14 @@ class ToastLayoutTest {
 		}
 
 		float bottom() {
-			return (yPos(slot) + height) * ratio;
+			return (top + height) * ratio;
 		}
 
 		@Override public int width() { return width; }
 		@Override public int height() { return height; }
 		@Override public Toast ogos$toast() { return this; }
 		@Override public int ogos$firstSlotIndex() { return slot; }
+		@Override public void ogos$setTop(int top) { this.top = top; }
 		@Override public void ogos$setRatio(float ratio) { this.ratio = ratio; }
 		@Override public Visibility getWantedVisibility() { throw new UnsupportedOperationException(); }
 		@Override public void update(ToastManager manager, long time) { throw new UnsupportedOperationException(); }

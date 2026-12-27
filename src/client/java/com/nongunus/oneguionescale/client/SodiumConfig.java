@@ -6,8 +6,6 @@ import net.caffeinemc.mods.sodium.api.config.ConfigState;
 import net.caffeinemc.mods.sodium.api.config.StorageEventHandler;
 import net.caffeinemc.mods.sodium.api.config.option.Range;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Options;
 import net.minecraft.network.chat.Component;
 
 import java.util.Locale;
@@ -39,9 +37,7 @@ public final class SodiumConfig implements ConfigEntryPoint {
 	}
 
 	private static Range scaleRange(int savedScale) {
-		Minecraft minecraft = Minecraft.getInstance();
-		int maximum = minecraft.getWindow().calculateScale(Options.AUTO_GUI_SCALE, minecraft.isEnforceUnicode());
 		// A smaller window can limit rendering without invalidating the user's saved choice.
-		return new Range(HudScale.UNCHANGED, Math.max(savedScale, maximum), 1);
+		return new Range(HudScale.UNCHANGED, HudScale.selectionMaximum(savedScale, HudScale.windowMaximum()), 1);
 	}
 }

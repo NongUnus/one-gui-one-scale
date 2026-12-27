@@ -23,6 +23,8 @@ public enum HudScale {
 
 	static final int UNCHANGED = Options.DEBUG_GUI_SCALE_UNCHANGED;
 	private static final int AUTO = Options.AUTO_GUI_SCALE;
+	// Bound the vanilla cycle list and Sodium's integer slider span even for hand-edited files.
+	static final int MAX_SCALE = 1024;
 	private final String key;
 	private final String captionKey;
 	private int value = UNCHANGED;
@@ -50,7 +52,7 @@ public enum HudScale {
 			return AUTO;
 		}
 		int scale = Integer.parseInt(raw);
-		if (scale < UNCHANGED) {
+		if (scale < UNCHANGED || scale > MAX_SCALE) {
 			throw new IllegalArgumentException("Invalid scale: " + raw);
 		}
 		return scale;
@@ -92,15 +94,25 @@ public enum HudScale {
 		};
 	}
 
-	public OptionInstance<Integer> createOption(Options options) {
-		// Reuse the debug scale's window limits and cycle button without changing its value.
-		var scales = options.debugGuiScale().values();
+	static int selectionMaximum(int savedScale, int windowMaximum) {
+		return Math.min(MAX_SCALE, Math.max(savedScale, windowMaximum));
+	}
+
+	public static int windowMaximum() {
+		Minecraft minecraft = Minecraft.getInstance();
+		return minecraft.getWindow().calculateScale(AUTO, minecraft.isEnforceUnicode());
+	}
+
+	public OptionInstance<Integer> createOption(int windowMaximum) {
+		// CycleButton snapshots its choices. Keep validation consistent until the screen is rebuilt.
+		int maximum = selectionMaximum(value, windowMaximum);
+		var scales = new OptionInstance.ClampingLazyMaxIntRange(UNCHANGED, () -> maximum, MAX_SCALE);
 		return new OptionInstance<>(
 				captionKey,
 				OptionInstance.cachedConstantTooltip(getTooltip()),
 				(caption, scale) -> formatValue(scale),
 				scales,
-				scales.validateValue(value).orElse(UNCHANGED),
+				value,
 				scale -> {
 					setValue(scale);
 					OneGUIOneScaleClient.saveConfig();

@@ -1,5 +1,6 @@
 package com.nongunus.oneguionescale.client.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.nongunus.oneguionescale.client.HudScale;
 import com.nongunus.oneguionescale.client.ToastLayout;
 import net.minecraft.client.Minecraft;
@@ -18,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ToastInstanceMixin implements ToastLayout {
 	@Shadow @Final private Toast toast;
 	@Shadow @Final private int firstSlotIndex;
+	@Unique private int ogos$stackTop;
 	@Unique private float ogos$stackRatio = 1.0F;
 
 	@Override
@@ -28,6 +30,11 @@ public abstract class ToastInstanceMixin implements ToastLayout {
 	@Override
 	public int ogos$firstSlotIndex() {
 		return firstSlotIndex;
+	}
+
+	@Override
+	public void ogos$setTop(int top) {
+		ogos$stackTop = top;
 	}
 
 	@Override
@@ -48,10 +55,19 @@ public abstract class ToastInstanceMixin implements ToastLayout {
 		// Now Playing is outside the regular stack and enters from the left.
 		boolean nowPlaying = toast instanceof NowPlayingToast;
 		float ratio = nowPlaying
-				? ToastLayout.fit(toast, firstSlotIndex, screenWidth, graphics.guiHeight(), HudScale.TOAST.getRatio(Minecraft.getInstance()))
+				? ToastLayout.fit(toast.width(), toast.height(), screenWidth, graphics.guiHeight(),
+						HudScale.TOAST.getRatio(Minecraft.getInstance()))
 				: ogos$stackRatio;
 		if (ratio != 1.0F) {
 			graphics.pose().scaleAround(ratio, nowPlaying ? 0 : screenWidth, 0);
 		}
+	}
+
+	@ModifyExpressionValue(
+			method = "extractRenderState",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/toasts/Toast;yPos(I)F")
+	)
+	private float positionToast(float original) {
+		return HudScale.TOAST.isUnchanged() || toast instanceof NowPlayingToast ? original : ogos$stackTop;
 	}
 }

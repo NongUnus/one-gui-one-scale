@@ -27,8 +27,9 @@ public abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
 		if (FabricLoader.getInstance().isModLoaded("sodium")) {
 			return;
 		}
+		int windowMaximum = HudScale.windowMaximum();
 		for (HudScale scale : HudScale.values()) {
-			list.addBig(scale.createOption(options));
+			list.addBig(scale.createOption(windowMaximum));
 		}
 	}
 }

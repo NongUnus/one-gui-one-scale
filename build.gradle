@@ -49,6 +49,7 @@ sourceSets.test {
 }
 
 tasks.named("test") {
+	workingDir = layout.buildDirectory.get().asFile
 	useJUnitPlatform()
 }
 
