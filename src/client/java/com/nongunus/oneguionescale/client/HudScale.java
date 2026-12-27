@@ -15,7 +15,8 @@ public enum HudScale {
 	PLAYER_LIST("playerListScale"),
 	SCOREBOARD("scoreboardScale"),
 	BOSS_BAR("bossBarScale"),
-	ACTION_BAR("actionBarScale");
+	ACTION_BAR("actionBarScale"),
+	TITLE("titleScale");
 
 	static final int UNCHANGED = Options.DEBUG_GUI_SCALE_UNCHANGED;
 	private static final int AUTO = Options.AUTO_GUI_SCALE;
@@ -108,6 +109,10 @@ public enum HudScale {
 
 		int scale = window.calculateScale(value, minecraft.isEnforceUnicode());
 		return value == AUTO ? Math.max(1, scale / 2) : scale;
+	}
+
+	public float getRatio(Minecraft minecraft) {
+		return (float) getScale(minecraft) / minecraft.getWindow().getGuiScale();
 	}
 
 	public static void renderAround(GuiGraphicsExtractor graphics, float ratio, int anchorX, int anchorY, Runnable render) {

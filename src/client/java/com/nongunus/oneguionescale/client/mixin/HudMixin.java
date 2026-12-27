@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.Window;
 import com.nongunus.oneguionescale.client.HudScale;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -16,26 +17,39 @@ import net.minecraft.world.scores.Scoreboard;
 import org.joml.Matrix3x2fStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Hud.class)
 public abstract class HudMixin {
+	@Inject(
+			method = "extractTitle",
+			at = @At(value = "INVOKE", target = "Lorg/joml/Matrix3x2fStack;translate(FF)Lorg/joml/Matrix3x2f;",
+					shift = At.Shift.AFTER)
+	)
+	private void scaleTitle(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+		// Both lines share this centered pose before vanilla applies their individual scales.
+		float ratio = HudScale.TITLE.getRatio(Minecraft.getInstance());
+		if (ratio != 1.0F) {
+			graphics.pose().scale(ratio, ratio);
+		}
+	}
+
 	@WrapOperation(
 			method = "extractOverlayMessage",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;textWithBackdrop(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIII)V")
 	)
 	private void scaleActionBar(GuiGraphicsExtractor graphics, Font font, Component message, int x, int y,
 			int width, int color, Operation<Void> original) {
-		Minecraft minecraft = Minecraft.getInstance();
-		int scale = HudScale.ACTION_BAR.getScale(minecraft);
-		int guiScale = minecraft.getWindow().getGuiScale();
-		if (scale == guiScale) {
+		float ratio = HudScale.ACTION_BAR.getRatio(Minecraft.getInstance());
+		if (ratio == 1.0F) {
 			original.call(graphics, font, message, x, y, width, color);
 			return;
 		}
 
 		// Vanilla has already centered the pose. Keep the backdrop's lower edge above the item name.
 		int backdropBottom = y + font.lineHeight + 2;
-		HudScale.renderAround(graphics, (float) scale / guiScale, 0, backdropBottom,
+		HudScale.renderAround(graphics, ratio, 0, backdropBottom,
 				() -> original.call(graphics, font, message, x, y, width, color));
 	}
 
@@ -68,16 +82,14 @@ public abstract class HudMixin {
 
 	@WrapMethod(method = "displayScoreboardSidebar")
 	private void scaleScoreboard(GuiGraphicsExtractor graphics, Objective objective, Operation<Void> original) {
-		Minecraft minecraft = Minecraft.getInstance();
-		int scale = HudScale.SCOREBOARD.getScale(minecraft);
-		int guiScale = minecraft.getWindow().getGuiScale();
-		if (scale == guiScale) {
+		float ratio = HudScale.SCOREBOARD.getRatio(Minecraft.getInstance());
+		if (ratio == 1.0F) {
 			original.call(graphics, objective);
 			return;
 		}
 
 		// Vanilla positions the sidebar relative to the right edge and the vertical midpoint.
-		HudScale.renderAround(graphics, (float) scale / guiScale, graphics.guiWidth(), graphics.guiHeight() / 2,
+		HudScale.renderAround(graphics, ratio, graphics.guiWidth(), graphics.guiHeight() / 2,
 				() -> original.call(graphics, objective));
 	}
 }
