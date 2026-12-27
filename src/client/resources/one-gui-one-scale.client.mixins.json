@@ -5,6 +5,7 @@
 	"client": [
 		"BossHealthOverlayMixin",
 		"HudMixin",
+		"SubtitleOverlayMixin",
 		"VideoSettingsScreenMixin"
 	],
 	"injectors": {

@@ -16,7 +16,8 @@ public enum HudScale {
 	SCOREBOARD("scoreboardScale"),
 	BOSS_BAR("bossBarScale"),
 	ACTION_BAR("actionBarScale"),
-	TITLE("titleScale");
+	TITLE("titleScale"),
+	SOUND_SUBTITLES("soundSubtitlesScale");
 
 	static final int UNCHANGED = Options.DEBUG_GUI_SCALE_UNCHANGED;
 	private static final int AUTO = Options.AUTO_GUI_SCALE;
